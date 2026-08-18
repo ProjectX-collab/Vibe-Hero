@@ -33,8 +33,9 @@ def strum(*frets, direction="down"):
 
 
 class TestDecide:
-    def test_bare_strum_allows(self, server):
-        assert server._decide(strum())["behavior"] == "allow"
+    def test_bare_strum_decides_nothing(self, server):
+        """The easiest accidental motion must not approve anything."""
+        assert server._decide(strum()) is None
 
     def test_green_strum_allows(self, server):
         assert server._decide(strum("green"))["behavior"] == "allow"
@@ -56,13 +57,15 @@ class TestDecide:
 
     @pytest.mark.parametrize("chord", [
         ("yellow",), ("blue",), ("orange",), ("green", "blue"),
+        ("green", "orange"),
     ])
     def test_unmapped_chords_are_ignored(self, server, chord):
         assert server._decide(strum(*chord)) is None
 
     def test_both_strum_directions_decide(self, server):
-        assert server._decide(strum(direction="up"))["behavior"] == "allow"
-        assert server._decide(strum(direction="down"))["behavior"] == "allow"
+        up = server._decide(strum("green", direction="up"))
+        down = server._decide(strum("green", direction="down"))
+        assert up["behavior"] == down["behavior"] == "allow"
 
     @pytest.mark.parametrize("evt", [
         {"type": "star_power"},

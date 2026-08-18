@@ -1,11 +1,16 @@
 # Vibe Hero 🎸
 
 **Approve your coding agent's actions with a Guitar Hero controller.
-Strum to ship. Red fret to reject.**
+Green to ship. Red to reject.**
 
 [![CI](https://github.com/ProjectX-collab/Vibe-Hero/actions/workflows/ci.yml/badge.svg)](https://github.com/ProjectX-collab/Vibe-Hero/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+
+<p align="center">
+  <img src="docs/demo.gif" width="640"
+       alt="A Guitar Hero controller being used to approve a coding agent's actions">
+</p>
 
 Vibe coding is fast but hands-off; reviewing every step is safe but slow.
 Vibe Hero is the middle ground: Claude Code proposes each command or edit,
@@ -35,7 +40,7 @@ in the loop at rhythm-game speed.
    tool.
 2. The hook POSTs the pending request to the local bridge, which prints
    **what** is being approved and blocks until you play something.
-3. Strum = allow. Red fret + strum = deny.
+3. Green fret + strum = allow. Red fret + strum = deny.
 4. The decision goes back to Claude Code as JSON on the hook's stdout.
 
 **Fail-safe:** if the bridge isn't running, the hook exits silently with no
@@ -83,11 +88,14 @@ block instead and skip the discovery.
 Check your work before wiring anything up:
 
 ```bash
-python -m vibe_hero.guitar
+python -m vibe_hero.play --verify
 ```
 
-Every strum should print an event, with the frets you're holding listed.
-**Holding frets alone prints nothing** — that's by design, not a fault.
+It names each fret in turn and tells you whether it arrived. If every
+fret and both strum directions check out, your mapping is right.
+
+For raw event output instead, `python -m vibe_hero.guitar` prints one line
+per strum. **Holding frets alone prints nothing** — by design, not a fault.
 
 ### 2. Start the bridge
 
@@ -110,7 +118,7 @@ run a command, the bridge terminal shows:
 
 ```
 ⏳ APPROVAL WANTED — Bash: git status
-   strum = allow | red + strum = deny
+   green + strum = allow | red + strum = deny
 ```
 
 Glance at it, then play your answer.
@@ -130,20 +138,59 @@ only for the bridge.
 
 | Gesture            | Decision |
 |--------------------|----------|
-| Strum (no frets)   | Allow    |
-| Green + strum      | Allow    |
-| Red + strum        | Deny     |
+| 🟢 Green + strum   | Allow    |
+| 🔴 Red + strum     | Deny     |
 | Anything else      | Ignored — the request stays pending |
 
-Two rules hold the design together:
+Three rules hold the design together:
 
 - **Only a strum decides.** Frets change what a strum *means*; they never
   answer on their own, so resting your hand on the neck is safe.
+- **A bare strum means nothing.** Strumming with no fret held is the
+  easiest thing to do by accident, so it must not be what approves a
+  command. Approving costs a deliberate press.
 - **Deny wins ties.** Any chord containing red denies, even with green also
   held, so a fumbled fret can't turn a reject into an approve.
 
 Everything else is deliberately unmapped. The gesture vocabulary is the fun
 part and it's being designed in the open — bring opinions.
+
+## Play it
+
+There's a tiny Guitar Hero in the box:
+
+```bash
+python -m vibe_hero.play
+```
+
+```
+  ♪ VIBE HERO   score 1240   streak ×2 (11)   47.3s
+
+     │      │      │      │      │
+     │      │     ●●●     │      │
+     │      │      │      │      │
+    ●●●     │      │      │      │
+  ───────────────────────────────────
+   ( ● )  ( ● )  [●●●]  ( ● )  ( ● )
+
+        PERFECT +200
+```
+
+Notes fall down five lanes; hold the matching fret and strum as one
+crosses the line. Same rule as the bridge — **only a strum commits**.
+
+### Jam while you wait
+
+The controller can only be held by one process, so you can't run the game
+next to a running bridge. Run it *inside* the bridge instead:
+
+```bash
+python -m vibe_hero.server --jam
+```
+
+The game plays while nothing is pending. The moment Claude Code asks for
+something, the neck clears and the approval prompt takes over — approvals
+always win, and a strum is never counted as both a note and an answer.
 
 ## Troubleshooting
 
@@ -199,6 +246,12 @@ always see what you're approving. A strum should never be blind.
 - [ ] Sound feedback
 - [ ] Configurable gesture → decision mapping in `mappings.json`
 - [ ] Star power = enter plan mode?
+
+## Reporting a security issue
+
+Please use [private vulnerability reporting](SECURITY.md) rather than a
+public issue. `SECURITY.md` also explains which parts of the codebase are
+security-relevant and why.
 
 ## Contributing
 

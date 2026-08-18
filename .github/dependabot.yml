@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Keep the pinned GitHub Actions current — stale action versions are a
+  # common supply-chain weak point.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly

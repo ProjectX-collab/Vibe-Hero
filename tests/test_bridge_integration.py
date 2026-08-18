@@ -65,10 +65,10 @@ def strum_when_ready(srv, frets, tries=100):
     return False
 
 
-def test_strum_allows_end_to_end(bridge):
+def test_green_strum_allows_end_to_end(bridge):
     srv, url = bridge
     threading.Thread(
-        target=strum_when_ready, args=(srv, []), daemon=True).start()
+        target=strum_when_ready, args=(srv, ["green"]), daemon=True).start()
 
     result = run_hook(url)
 
@@ -90,11 +90,12 @@ def test_red_fret_denies_end_to_end(bridge):
     assert decision.get("message")
 
 
-def test_unmapped_chord_leaves_request_pending(bridge):
-    """A chord with no meaning must not resolve the prompt either way."""
+@pytest.mark.parametrize("frets", [[], ["yellow"]])
+def test_meaningless_gesture_leaves_request_pending(bridge, frets):
+    """A bare strum or an unmapped chord must not resolve the prompt."""
     srv, url = bridge
     threading.Thread(
-        target=strum_when_ready, args=(srv, ["yellow"]), daemon=True).start()
+        target=strum_when_ready, args=(srv, frets), daemon=True).start()
 
     result = run_hook(url)  # falls through to the 3s bridge timeout
 
@@ -126,8 +127,74 @@ def test_stray_strum_does_not_preanswer_the_next_request(bridge):
     srv, url = bridge
 
     srv._on_guitar_event(
-        {"type": "strum", "direction": "down", "frets": []})  # nobody waiting
+        {"type": "strum", "direction": "down",
+         "frets": ["green"]})  # nobody waiting
 
     result = run_hook(url)  # must still time out, not inherit that strum
 
     assert result.stdout.strip() == ""
+
+
+class TestJamModeSafety:
+    """Jam mode must never interfere with answering a permission request.
+
+    The game consumes input only when nothing is pending, so a strum can
+    be scored as a note or used as an answer, never both.
+    """
+
+    def test_idle_input_goes_to_the_game(self, bridge):
+        srv, _ = bridge
+        seen = []
+        srv._idle_handler = seen.append
+        try:
+            srv._on_guitar_event(
+                {"type": "strum", "direction": "down", "frets": ["green"]})
+            assert len(seen) == 1
+        finally:
+            srv._idle_handler = None
+
+    def test_pending_request_takes_input_from_the_game(self, bridge):
+        srv, url = bridge
+        seen = []
+        srv._idle_handler = seen.append
+        try:
+            threading.Thread(
+                target=strum_when_ready, args=(srv, ["green"]),
+                daemon=True).start()
+            result = run_hook(url)
+            decision = json.loads(result.stdout)["hookSpecificOutput"]
+            assert decision["decision"]["behavior"] == "allow"
+            # The strum answered the prompt; the game never saw it.
+            assert seen == []
+        finally:
+            srv._idle_handler = None
+
+    def test_a_broken_game_cannot_break_the_bridge(self, bridge):
+        """A crash in jam mode must not stop approvals from working."""
+        srv, url = bridge
+
+        def exploding_handler(evt):
+            raise RuntimeError("game blew up")
+
+        srv._idle_handler = exploding_handler
+        try:
+            srv._on_guitar_event(
+                {"type": "strum", "direction": "down", "frets": ["green"]})
+            # Bridge still answers normally afterwards.
+            threading.Thread(
+                target=strum_when_ready, args=(srv, ["red"]),
+                daemon=True).start()
+            result = run_hook(url)
+            decision = json.loads(result.stdout)["hookSpecificOutput"]
+            assert decision["decision"]["behavior"] == "deny"
+        finally:
+            srv._idle_handler = None
+
+    def test_pending_helper_tracks_waiters(self, bridge):
+        srv, url = bridge
+        assert srv.pending() is False
+        threading.Thread(
+            target=strum_when_ready, args=(srv, ["green"]),
+            daemon=True).start()
+        run_hook(url)
+        assert srv.pending() is False   # waiter removed after answering

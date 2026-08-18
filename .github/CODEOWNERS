@@ -1,0 +1,10 @@
+# Every change needs your review, but these files decide whether a
+# command runs on someone's machine. Treat edits to them as security
+# review, not code review.
+
+*                             @ProjectX-collab
+
+/vibe_hero/server.py          @ProjectX-collab
+/hooks/vibe_hero_hook.py      @ProjectX-collab
+/tests/                       @ProjectX-collab
+/.github/workflows/           @ProjectX-collab

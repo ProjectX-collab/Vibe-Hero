@@ -27,6 +27,7 @@ dev = ["pytest>=7"]
 [project.scripts]
 vibe-hero = "vibe_hero.server:main"
 vibe-hero-diagnose = "vibe_hero.diagnose:main"
+vibe-hero-play = "vibe_hero.play:main"
 
 [project.urls]
 Homepage = "https://github.com/ProjectX-collab/Vibe-Hero"

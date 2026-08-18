@@ -15,9 +15,11 @@ Three properties matter more than any feature. Don't regress them:
 1. **Fail open, never hang.** Any failure — bridge down, timeout, bad
    response — must end in empty stdout and exit 0, so Claude Code falls
    back to its keyboard prompt.
-2. **Only a strum decides.** Frets modify a strum's meaning; they never
-   answer a prompt alone. Red beats every other fret so a fumble can't
-   flip a reject into an approve.
+2. **Only a strum decides, and only with a fret held.** Frets modify a
+   strum's meaning; they never answer a prompt alone. A bare strum is
+   deliberately meaningless — it's the easiest accidental motion, so it
+   must not approve. Red beats every other fret so a fumble can't flip a
+   reject into an approve.
 3. **The hook is standard-library only.** Users point a bare `python3` at
    it, not the pygame environment.
 
@@ -58,6 +60,18 @@ for units that do report a hat.
   internal state silently. Silence while pressing frets is expected.
 - macOS needs Accessibility + Input Monitoring permission for the terminal.
 
+## Mini-game
+
+`vibe_hero/play.py` is a small rhythm game that doubles as the mapping
+validator (`--verify`). `Game` is pure and takes `now` explicitly, so all
+scoring is tested without a terminal or hardware.
+
+`server.py --jam` runs it inside the bridge via the `_idle_handler` hook,
+which only ever receives input when no request is pending. Approvals
+outrank the game unconditionally, and exceptions from the handler are
+swallowed so a game bug can't disturb the bridge. `TestJamModeSafety`
+covers all three properties.
+
 ## Testing
 
 `python -m pytest` covers the decision logic and hook envelope with no
@@ -66,7 +80,7 @@ needs the manual checks listed in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Open design question
 
-The gesture vocabulary beyond the current three (bare strum / green+strum
-= allow, red+strum = deny). Whammy, chords, and star power are all
+The gesture vocabulary beyond the current two (green+strum = allow,
+red+strum = deny). Whammy, chords, star power, and the bare strum are all
 unassigned. Keep unrecognised gestures returning `None` so the keyboard
 prompt still works.

@@ -38,7 +38,7 @@ the corresponding layer, and say in the PR that you did:
 
 | Layer   | Manual check                                                     |
 |---------|------------------------------------------------------------------|
-| Input   | `python -m vibe_hero.guitar` prints an event on every strum       |
+| Input   | `python -m vibe_hero.play --verify` passes on every fret          |
 | Bridge  | `curl http://127.0.0.1:8787/health` returns `vibe hero ok`        |
 | Hook    | Claude Code asks to run something; a strum approves it            |
 
@@ -54,6 +54,8 @@ rules it should keep:
 - **Only a strum decides.** Holding frets changes what a strum *means*; it
   must never answer a prompt on its own. Resting a hand on the neck should
   be safe.
+- **A bare strum means nothing.** Approving must cost a deliberate fret
+  press, because an empty strum is the easiest motion to make by accident.
 - **Deny wins ties.** Any chord containing red denies, so a fumbled extra
   fret can't turn a reject into an approve.
 

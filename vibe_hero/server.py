@@ -6,20 +6,27 @@ BLOCKS until you strum. The request context is shown in this terminal
 so you always see WHAT you're approving before you strum — a strum
 should never be blind.
 
-Gesture → decision (v0, deliberately minimal):
+Gesture → decision (deliberately minimal):
 
-    strum with NO frets      -> allow
     strum with GREEN held    -> allow
     strum with RED held      -> deny
+    everything else          -> no decision, request stays pending
+
+A bare strum means nothing on purpose: approving is the consequential
+direction, so it should cost a deliberate fret press rather than the
+single easiest motion on the instrument.
 
 Run:
     python -m vibe_hero.server
 """
 
+import argparse
 import json
 import os
 import queue
+import sys
 import threading
+import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -42,6 +49,17 @@ WAIT_SECONDS = 300
 _waiters: "deque[queue.Queue]" = deque()
 _waiters_lock = threading.Lock()
 
+# Optional consumer for input that arrives while nothing is pending, set
+# by jam mode (--jam). Approvals always win: this is only ever reached
+# after the waiter check below finds nothing to answer.
+_idle_handler = None
+
+
+def pending() -> bool:
+    """True when a permission request is waiting on a gesture."""
+    with _waiters_lock:
+        return bool(_waiters)
+
 
 def _decide(evt: dict):
     """Map a guitar event to a permission decision, or None for "no opinion".
@@ -49,6 +67,10 @@ def _decide(evt: dict):
     Red takes precedence over every other fret: a chord containing red is
     always a deny, so a fumbled press can never turn a reject into an
     approve. Unmapped chords return None and leave the request pending.
+
+    Allowing requires GREEN specifically. A strum with no frets held is
+    the easiest thing to do by accident on a guitar, so it must not be
+    the gesture that approves a command.
     """
     if evt["type"] != "strum":
         return None
@@ -56,16 +78,24 @@ def _decide(evt: dict):
     if "red" in frets:
         return {"behavior": "deny",
                 "message": "Rejected via Vibe Hero (red fret)."}
-    if not frets or frets == {"green"}:
+    if frets == {"green"}:
         return {"behavior": "allow"}
-    return None  # unmapped chord — ignored in v0
+    return None  # bare strum or unmapped chord — no decision
 
 
 def _on_guitar_event(evt: dict):
     with _waiters_lock:
         waiter = _waiters[0] if _waiters else None
     if waiter is None:
-        return  # nobody waiting; ignore stray input
+        # Nobody waiting. Hand the input to jam mode if it's running,
+        # otherwise drop it — a stray strum must never be banked as an
+        # answer to the NEXT request.
+        if _idle_handler is not None:
+            try:
+                _idle_handler(evt)
+            except Exception:
+                pass  # a game bug must never disturb the bridge
+        return
     decision = _decide(evt)
     if decision:
         print(f"  🎸 {evt['type']} {evt.get('frets', [])} "
@@ -109,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             _waiters.append(my_queue)
 
         print(f"\n⏳ APPROVAL WANTED — {_summarize(ctx)}")
-        print("   strum = allow | red + strum = deny")
+        print("   green + strum = allow | red + strum = deny")
 
         try:
             decision = my_queue.get(timeout=WAIT_SECONDS)
@@ -145,7 +175,65 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
 
-def main():
+def _jam_loop(get_held):
+    """Play the mini-game while no approval is pending.
+
+    Runs in the main thread; the HTTP server runs in a background thread.
+    Any failure here is swallowed and jam mode simply stops, because the
+    bridge answering permission prompts matters and the game does not.
+    """
+    import time as _time
+
+    from .play import Game, Renderer, summary
+
+    global _idle_handler
+    strums = []
+    _idle_handler = lambda evt: (                       # noqa: E731
+        strums.append((tuple(evt["frets"]), _time.monotonic()))
+        if evt["type"] == "strum" else None)
+
+    game = Game(duration=float("inf"))
+    game.start(_time.monotonic())
+    was_pending = False
+    try:
+        with Renderer() as renderer:
+            while True:
+                now = _time.monotonic()
+                if pending():
+                    if not was_pending:
+                        # Clear the neck so the approval prompt is the
+                        # only thing on screen.
+                        sys.stdout.write("\033[2J\033[H")
+                        sys.stdout.flush()
+                        renderer._painted = False
+                        was_pending = True
+                    strums.clear()
+                    _time.sleep(0.05)
+                    continue
+                was_pending = False
+                while strums:
+                    frets, at = strums.pop(0)
+                    game.on_strum(frets, at)
+                game.update(now)
+                renderer.frame(game, now, get_held())
+                _time.sleep(1 / 30)
+    except KeyboardInterrupt:
+        pass
+    except Exception as e:                              # pragma: no cover
+        print(f"\n[jam mode stopped: {e}] — the bridge is still running.")
+    finally:
+        _idle_handler = None
+    print(summary(game))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="vibe-hero", description="Vibe Hero approval bridge.")
+    parser.add_argument(
+        "--jam", action="store_true",
+        help="play the mini-game while waiting for approvals")
+    args = parser.parse_args(argv)
+
     guitar = Guitar(on_event=_on_guitar_event)
     try:
         print(f"🎸 Vibe Hero connected: {guitar.connect()}")
@@ -164,7 +252,17 @@ def main():
         )
 
     print(f"🔌 Bridge listening on http://{HOST}:{PORT}")
-    print("   strum = allow | red + strum = deny | Ctrl+C to quit")
+    print("   green + strum = allow | red + strum = deny | Ctrl+C to quit")
+
+    if args.jam:
+        # HTTP moves to a background thread so the game can own the
+        # terminal. Approvals still interrupt the game immediately.
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        print("   🎸 jam mode — playing until Claude Code asks for something")
+        time.sleep(1.2)
+        _jam_loop(lambda: set(guitar.state.frets))
+        return
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
