@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "Copy to mappings.json and edit to match YOUR controller:",
+    "",
+    "    cp mappings.example.json mappings.json",
+    "    python -m vibe_hero.diagnose",
+    "",
+    "mappings.json is gitignored because button indices differ between clones.",
+    "The values below are a STARTING POINT, not a universal layout — they come",
+    "from a DOYO wireless guitar in X-input mode and are wrong on many units.",
+    "",
+    "Set a control to null if your unit doesn't have it or you haven't",
+    "identified it. Nothing breaks; that control is simply never reported.",
+    "",
+    "Got a working mapping for a controller not listed in KNOWN_CONTROLLERS.md?",
+    "Please open a 'Controller mapping' issue — see CONTRIBUTING.md."
+  ],
+  "controller": "DOYO wireless PC/PS3 guitar (reports as 'Xbox 360 Controller')",
+  "buttons": {
+    "green": 0,
+    "red": 1,
+    "yellow": 3,
+    "blue": 2,
+    "orange": 9,
+
+    "strum_up": 11,
+    "strum_down": 12,
+
+    "star_power": null,
+    "start": null
+  },
+  "_notes": {
+    "frets": "yellow=3 and blue=2 are swapped relative to the naive 0,1,2,3,4 guess. Don't assume fret order follows button order.",
+    "orange": "Button 9 on this unit — unusual, since 9 is left-stick click in a standard X-input layout, but confirmed live.",
+    "strum": "This unit reports 0 hats, so strum arrives as buttons 11/12 (D-pad up/down in the X-input layout) rather than as hat motion. Units that DO report a hat can leave strum_up/strum_down null and let the JOYHATMOTION path in guitar.py handle strum instead.",
+    "star_power": "Not identified on this unit; left null. Unused by the current gesture set.",
+    "whammy": "Axis 2 here, resting at -1.00 and travelling to +1.00 when depressed. Not read yet — see the roadmap."
+  }
+}

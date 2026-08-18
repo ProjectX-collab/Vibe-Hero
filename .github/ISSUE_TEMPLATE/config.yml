@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Gesture vocabulary ideas
+    url: https://github.com/ProjectX-collab/Vibe-Hero/discussions
+    about: >
+      What should a whammy bar or a five-fret chord mean? The gesture design
+      is deliberately unfinished — argue about it here rather than in an issue.

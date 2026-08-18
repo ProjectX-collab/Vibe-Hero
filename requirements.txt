@@ -1,0 +1,10 @@
+# Canonical dependencies live in pyproject.toml; this file is kept for
+# convenience:  pip install -r requirements.txt
+#
+# Equivalent to `pip install -e .`, which also gives you the
+# vibe-hero and vibe-hero-diagnose commands.
+pygame>=2.5
+
+# Optional extras:
+#   pip install -e ".[keyboard]"   # pynput, for clones that act as keyboards
+#   pip install -e ".[dev]"        # pytest

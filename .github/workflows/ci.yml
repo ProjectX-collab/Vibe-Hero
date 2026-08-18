@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Test
+        # No guitar on the runner: SDL never opens a device, and the suite
+        # only exercises the pure decision/envelope logic.
+        env:
+          SDL_VIDEODRIVER: dummy
+        run: python -m pytest -q
+
+  hook-contract:
+    # The hook must survive on a bare interpreter with no dependencies at
+    # all — that is what users point their global settings.json at.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Hook falls back cleanly when the bridge is down
+        run: |
+          set -euo pipefail
+          out=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' \
+            | VIBE_HERO_URL=http://127.0.0.1:9/decision \
+              python hooks/vibe_hero_hook.py 2>/dev/null)
+          if [ -n "$out" ]; then
+            echo "Expected empty stdout when the bridge is unreachable, got: $out"
+            exit 1
+          fi
+          echo "OK: no decision emitted, keyboard prompt applies"
+
+      - name: JSON files are valid
+        run: |
+          for f in mappings.example.json hooks/settings.example.json \
+                   .claude/settings.json; do
+            python -c "import json,sys; json.load(open(sys.argv[1]))" "$f"
+            echo "OK: $f"
+          done

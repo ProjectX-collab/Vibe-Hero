@@ -1,0 +1,80 @@
+name: Controller mapping
+description: Share a working mapping for a guitar controller, or get help finding one
+title: "[mapping] "
+labels: ["mapping", "hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Clone guitars use wildly inconsistent button indices, so the only way
+        this project supports more than one unit is people reporting theirs.
+        Both kinds of report are welcome: a mapping that works, or a unit you
+        couldn't get working.
+
+  - type: input
+    id: controller
+    attributes:
+      label: Controller
+      description: Brand and model as printed on the guitar or its box.
+      placeholder: DOYO wireless PC/PS3 guitar
+    validations:
+      required: true
+
+  - type: input
+    id: reported-name
+    attributes:
+      label: Name reported by diagnose
+      description: The `Name:` line from `python -m vibe_hero.diagnose`.
+      placeholder: Xbox 360 Controller
+    validations:
+      required: true
+
+  - type: input
+    id: counts
+    attributes:
+      label: Buttons / hats / axes
+      description: The counts line from diagnose.
+      placeholder: "Buttons: 15  Hats: 0  Axes: 6"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - Working — mapping below is verified end to end
+        - Partly working — some controls found, some not
+        - Not working — enumerates as a keyboard
+        - Not working — not detected at all
+    validations:
+      required: true
+
+  - type: textarea
+    id: mapping
+    attributes:
+      label: Your mappings.json
+      description: The `buttons` block. Use null for controls you couldn't identify.
+      render: json
+      placeholder: |
+        {
+          "green": 0, "red": 1, "yellow": 3, "blue": 2, "orange": 9,
+          "strum_up": 11, "strum_down": 12,
+          "star_power": null, "start": null
+        }
+
+  - type: input
+    id: os
+    attributes:
+      label: OS and Python version
+      placeholder: macOS 15.4 (Apple Silicon), Python 3.12
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything surprising?
+      description: |
+        Strum on a hat or on plain buttons? Frets out of index order? An axis
+        that free-runs when untouched? Quirks are the useful part.

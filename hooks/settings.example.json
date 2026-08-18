@@ -1,0 +1,18 @@
+{
+  "_comment": "Global install only (~/.claude/settings.json), to make the hook fire in every project. Replace the absolute path. Working inside the vibe-hero checkout needs none of this — the repo's own .claude/settings.json already registers the hook. See the README, 'Use it in your other projects'. Merge the 'hooks' key below into your existing settings rather than copying this file over it.",
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["/ABSOLUTE/PATH/TO/vibe-hero/hooks/vibe_hero_hook.py"],
+            "timeout": 320
+          }
+        ]
+      }
+    ]
+  }
+}

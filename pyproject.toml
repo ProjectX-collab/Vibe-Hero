@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibe-hero"
+version = "0.2.0"
+description = "Approve your coding agent's actions with a Guitar Hero controller."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+keywords = ["claude-code", "guitar-hero", "hooks", "controller", "permissions"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = ["pygame>=2.5"]
+
+[project.optional-dependencies]
+# Only for clone controllers that enumerate as a keyboard.
+keyboard = ["pynput>=1.7"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+vibe-hero = "vibe_hero.server:main"
+vibe-hero-diagnose = "vibe_hero.diagnose:main"
+
+[project.urls]
+Homepage = "https://github.com/ProjectX-collab/Vibe-Hero"
+Issues = "https://github.com/ProjectX-collab/Vibe-Hero/issues"
+
+[tool.setuptools]
+packages = ["vibe_hero"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

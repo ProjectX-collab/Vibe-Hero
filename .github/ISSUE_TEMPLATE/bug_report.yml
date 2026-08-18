@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in the bridge, the hook, or the listener misbehaves
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For controller detection or button-index problems, please use the
+        **Controller mapping** template instead.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Which layer?
+      description: Narrow it down if you can — the checks below tell you which.
+      options:
+        - "Listener: python -m vibe_hero.guitar prints nothing on strum"
+        - "Bridge: curl http://127.0.0.1:8787/health fails"
+        - "Hook: bridge prints nothing when Claude Code asks permission"
+        - "Decision: strum registers but Claude Code ignores it"
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. python -m vibe_hero.server
+        2. Ask Claude Code to run `ls`
+        3. Strum
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Terminal output
+      description: From the bridge terminal, and from Claude Code if relevant.
+      render: shell
+
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python, Claude Code version
+      placeholder: macOS 15.4, Python 3.12, Claude Code 2.1.x
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Ruled out
+      options:
+        - label: Only one process is holding the controller (the listener and the bridge can't both run)
+        - label: My session actually prompts for permission (auto-approving modes never fire the hook)
