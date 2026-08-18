@@ -190,6 +190,36 @@ class TestJamModeSafety:
         finally:
             srv._idle_handler = None
 
+    def test_a_prompt_clears_the_neck_before_printing(self, bridge):
+        """Otherwise the prompt lands inside the game's frame.
+
+        The renderer repaints in place, so anything printed over it must
+        erase it first — and must do so through _announce, which holds
+        the screen lock while it prints.
+        """
+        srv, _ = bridge
+
+        class FakeRenderer:
+            def __init__(self):
+                self.suspends = 0
+
+            def suspend(self):
+                self.suspends += 1
+
+        fake = FakeRenderer()
+        srv._renderer = fake
+        try:
+            srv._announce("⏳ APPROVAL WANTED — Bash: ls")
+            assert fake.suspends == 1
+        finally:
+            srv._renderer = None
+
+    def test_announcing_without_jam_mode_is_a_plain_print(self, bridge, capsys):
+        srv, _ = bridge
+        assert srv._renderer is None
+        srv._announce("hello")
+        assert capsys.readouterr().out == "hello\n"
+
     def test_pending_helper_tracks_waiters(self, bridge):
         srv, url = bridge
         assert srv.pending() is False

@@ -4,14 +4,16 @@ Game state is driven by an explicit `now`, so none of this needs a
 terminal, a clock, or a guitar.
 """
 
+import io
 import os
+import re
 import sys
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from vibe_hero.play import FRETS, Game, Note, summary  # noqa: E402
+from vibe_hero.play import FRETS, Game, Note, Renderer, summary  # noqa: E402
 
 
 def game_with_note(fret="green", due=10.0):
@@ -146,3 +148,61 @@ class TestNoteFlow:
 
 def test_summary_renders_without_a_game_played():
     assert "Final score" in summary(Game(seed=1))
+
+
+class TestRendererLeavesScrollbackAlone:
+    """The neck must repaint in place without erasing the screen.
+
+    A full-screen erase (\033[2J) looks fine live but fills the
+    terminal's scrollback with blank lines, so a copied session comes
+    out padded with dozens of empty rows between the game and the
+    approval prompts. These are the properties that prevent that.
+    """
+
+    def render(self, frames=1):
+        out = io.StringIO()
+        game = Game(seed=1, duration=float("inf"))
+        game.start(0.0)
+        renderer = Renderer(out=out)
+        for i in range(frames):
+            game.update(float(i))
+            renderer.frame(game, float(i))
+        return renderer, out
+
+    def test_never_erases_the_whole_screen(self):
+        _, out = self.render(frames=3)
+        assert "\033[2J" not in out.getvalue()
+
+    def test_never_homes_the_cursor(self):
+        # Homing would drag the neck to the top of the screen, over
+        # whatever the bridge had already printed there.
+        _, out = self.render(frames=3)
+        assert "\033[H" not in out.getvalue()
+
+    def test_repaint_steps_back_exactly_one_frame(self):
+        renderer, out = self.render(frames=1)
+        rows = renderer._rows
+        first = out.getvalue()
+        renderer.frame(Game(seed=1, duration=float("inf")), 1.0)
+        repaint = out.getvalue()[len(first):]
+        assert repaint.startswith(f"\033[{rows - 1}A\r")
+
+    def test_suspend_erases_forward_from_the_frame_start(self):
+        renderer, out = self.render(frames=1)
+        rows, before = renderer._rows, len(out.getvalue())
+        renderer.suspend()
+        assert out.getvalue()[before:] == f"\033[{rows - 1}A\r\033[J"
+
+    def test_suspend_is_a_no_op_before_anything_is_painted(self):
+        out = io.StringIO()
+        Renderer(out=out).suspend()
+        assert out.getvalue() == ""
+
+    def test_frame_after_suspend_paints_fresh_where_the_cursor_is(self):
+        # No stepping back over a frame that is no longer on screen —
+        # the neck simply flows on below whatever the prompt printed.
+        renderer, out = self.render(frames=1)
+        renderer.suspend()
+        before = len(out.getvalue())
+        renderer.frame(Game(seed=1, duration=float("inf")), 2.0)
+        assert not re.match(r"\033\[\d*[AH]", out.getvalue()[before:])

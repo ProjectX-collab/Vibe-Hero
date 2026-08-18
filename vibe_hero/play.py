@@ -171,11 +171,19 @@ NECK_ROWS = 14
 
 
 class Renderer:
-    """Draws the neck with ANSI escapes. No curses, so Windows works."""
+    """Draws the neck with ANSI escapes. No curses, so Windows works.
+
+    Repaints in place with *relative* cursor moves and never erases the
+    whole screen. A full-screen erase costs nothing on screen but leaves
+    a screenful of blank lines behind in the terminal's scrollback, so a
+    copy-pasted session — a demo, a bug report — comes out padded with
+    dozens of empty lines between the game and everything else.
+    """
 
     def __init__(self, out=sys.stdout):
         self.out = out
         self._painted = False
+        self._rows = 0
 
     def __enter__(self):
         self.out.write("\033[?25l")     # hide cursor
@@ -240,10 +248,33 @@ class Renderer:
         lines.append(f"        {verdict}")
         lines.append(f"  {DIM}strum the lit fret · Ctrl+C to quit{RESET}")
 
-        self.out.write(("\033[H" if self._painted else "\033[2J\033[H")
+        # Step back over the previous frame rather than homing the
+        # cursor, so the neck redraws wherever it happens to sit and
+        # whatever was printed above it stays put.
+        rewind = ""
+        if self._painted:
+            rewind = (f"\033[{self._rows - 1}A" if self._rows > 1 else "") + "\r"
+        self.out.write(rewind
                        + "\n".join(f"\033[K{line}" for line in lines))
         self.out.flush()
         self._painted = True
+        self._rows = len(lines)
+
+    def suspend(self):
+        """Erase the neck and put the cursor back where the frame began.
+
+        Called when something that matters more than the game — an
+        approval prompt — needs the terminal. Erasing forward from the
+        frame's first row means the next line printed lands tight
+        against the output above it, with no gap left in the scrollback.
+        """
+        if not self._painted:
+            return
+        up = f"\033[{self._rows - 1}A" if self._rows > 1 else ""
+        self.out.write(up + "\r\033[J")
+        self.out.flush()
+        self._painted = False
+        self._rows = 0
 
 
 def summary(game: Game) -> str:

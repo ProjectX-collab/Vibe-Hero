@@ -66,6 +66,14 @@ for units that do report a hat.
 validator (`--verify`). `Game` is pure and takes `now` explicitly, so all
 scoring is tested without a terminal or hardware.
 
+`Renderer` repaints with *relative* cursor moves (step up N rows, `\033[K`
+each line) and must never erase the whole screen. `\033[2J` looks fine
+live but leaves a screenful of blank lines in scrollback, so a copied
+session comes out padded with hundreds of empty rows — that was the
+v0.2 bug. Anything printing over the neck goes through `_announce()`,
+which calls `Renderer.suspend()` and holds `_screen_lock` so a prompt
+can't land inside a half-drawn frame.
+
 `server.py --jam` runs it inside the bridge via the `_idle_handler` hook,
 which only ever receives input when no request is pending. Approvals
 outrank the game unconditionally, and exceptions from the handler are

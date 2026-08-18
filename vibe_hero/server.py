@@ -24,7 +24,6 @@ import argparse
 import json
 import os
 import queue
-import sys
 import threading
 import time
 from collections import deque
@@ -53,6 +52,25 @@ _waiters_lock = threading.Lock()
 # by jam mode (--jam). Approvals always win: this is only ever reached
 # after the waiter check below finds nothing to answer.
 _idle_handler = None
+
+# Jam mode paints the neck from the main thread while HTTP handlers print
+# approval prompts from theirs. Everything that writes to the terminal
+# takes this lock, so a prompt can never land inside a half-drawn frame.
+_screen_lock = threading.RLock()
+_renderer = None
+
+
+def _announce(*lines):
+    """Print above the game: clear the neck first, then print, atomically.
+
+    With no game running (`_renderer is None`) this is a plain print, so
+    the ordinary bridge behaves exactly as it always did.
+    """
+    with _screen_lock:
+        if _renderer is not None:
+            _renderer.suspend()
+        for line in lines:
+            print(line)
 
 
 def pending() -> bool:
@@ -98,8 +116,8 @@ def _on_guitar_event(evt: dict):
         return
     decision = _decide(evt)
     if decision:
-        print(f"  🎸 {evt['type']} {evt.get('frets', [])} "
-              f"-> {decision['behavior'].upper()}")
+        _announce(f"  🎸 {evt['type']} {evt.get('frets', [])} "
+                  f"-> {decision['behavior'].upper()}")
         try:
             waiter.put_nowait(decision)
         except queue.Full:
@@ -138,8 +156,8 @@ class Handler(BaseHTTPRequestHandler):
         with _waiters_lock:
             _waiters.append(my_queue)
 
-        print(f"\n⏳ APPROVAL WANTED — {_summarize(ctx)}")
-        print("   green + strum = allow | red + strum = deny")
+        _announce(f"\n⏳ APPROVAL WANTED — {_summarize(ctx)}",
+                  "   green + strum = allow | red + strum = deny")
 
         try:
             decision = my_queue.get(timeout=WAIT_SECONDS)
@@ -153,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                     pass
 
         if decision is None:
-            print("   ⌛ timed out — falling back to keyboard prompt")
+            _announce("   ⌛ timed out — falling back to keyboard prompt")
             self.send_response(204)
             self.end_headers()
             return
@@ -186,7 +204,7 @@ def _jam_loop(get_held):
 
     from .play import Game, Renderer, summary
 
-    global _idle_handler
+    global _idle_handler, _renderer
     strums = []
     _idle_handler = lambda evt: (                       # noqa: E731
         strums.append((tuple(evt["frets"]), _time.monotonic()))
@@ -194,28 +212,27 @@ def _jam_loop(get_held):
 
     game = Game(duration=float("inf"))
     game.start(_time.monotonic())
-    was_pending = False
     try:
         with Renderer() as renderer:
+            _renderer = renderer
             while True:
                 now = _time.monotonic()
                 if pending():
-                    if not was_pending:
-                        # Clear the neck so the approval prompt is the
-                        # only thing on screen.
-                        sys.stdout.write("\033[2J\033[H")
-                        sys.stdout.flush()
-                        renderer._painted = False
-                        was_pending = True
+                    # The prompt cleared the neck on its way in; leave
+                    # the terminal to it and drop strums meant for it.
                     strums.clear()
                     _time.sleep(0.05)
                     continue
-                was_pending = False
                 while strums:
                     frets, at = strums.pop(0)
                     game.on_strum(frets, at)
                 game.update(now)
-                renderer.frame(game, now, get_held())
+                with _screen_lock:
+                    # Re-check under the lock: a request that arrived
+                    # since the check above has already printed its
+                    # prompt, and painting now would bury it.
+                    if not pending():
+                        renderer.frame(game, now, get_held())
                 _time.sleep(1 / 30)
     except KeyboardInterrupt:
         pass
@@ -223,6 +240,7 @@ def _jam_loop(get_held):
         print(f"\n[jam mode stopped: {e}] — the bridge is still running.")
     finally:
         _idle_handler = None
+        _renderer = None
     print(summary(game))
 
 

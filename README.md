@@ -53,8 +53,8 @@ unplugged guitar never blocks your session.
 - A Guitar Hero / Rock Band-style controller that enumerates as a **gamepad**
   (see [Known controllers](KNOWN_CONTROLLERS.md))
 - [Claude Code](https://claude.com/claude-code)
-- macOS: your terminal needs **Input Monitoring** permission
-  (System Settings → Privacy & Security) to read the controller
+- macOS: your terminal needs **Input Monitoring** and **Accessibility**
+  permission (System Settings → Privacy & Security) to read the controller
 
 ## Setup
 
