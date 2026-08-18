@@ -1,7 +1,8 @@
 # Vibe Hero 🎸
 
-**Approve your coding agent's actions with a Guitar Hero controller.
-Green to ship. Red to reject.**
+**Approve your coding agent's actions with a Guitar Hero controller.**
+
+*Code like a guitar GOD.* 🤘
 
 [![CI](https://github.com/ProjectX-collab/Vibe-Hero/actions/workflows/ci.yml/badge.svg)](https://github.com/ProjectX-collab/Vibe-Hero/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
